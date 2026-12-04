@@ -161,7 +161,7 @@ select.in{padding-right:30px;background:var(--card) url("data:image/svg+xml,%3Cs
 <input type="file" id="fJson" accept=".json,application/json" hidden>
 <script>
 {
-const APPV='12.04 · 표현 바로 추가';
+const APPV='12.04-12:00 · 입력 기록 끔';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -235,7 +235,8 @@ const ymd=(sep='')=>{const d=new Date();return [d.getFullYear(),String(d.getMont
 function ask(msg,btns){return new Promise(res=>{const d=$('#dlg');d.querySelector('.dm').textContent=msg;
  d.querySelector('.db').innerHTML=btns.map(([v,l,c])=>`<button class="btn ${c||''}" data-a="dlg" data-v="${esc(v)}">${esc(l)}</button>`).join('');
  d.classList.add('open');ask.res=v=>{d.classList.remove('open');ask.res=null;res(v)}})}
-const openSheet=h=>{$('#panel').innerHTML=h;$('#panel').scrollTop=0;$('#sheet').classList.add('open');document.body.classList.add('lock')};
+const noAuto=root=>root.querySelectorAll('input:not([type=range]):not([type=file]),textarea').forEach(el=>{el.setAttribute('autocomplete','off');el.setAttribute('data-form-type','other');if(!el.name)el.name='f'+Math.random().toString(36).slice(2,8)});
+const openSheet=h=>{$('#panel').innerHTML=h;noAuto($('#panel'));$('#panel').scrollTop=0;$('#sheet').classList.add('open');document.body.classList.add('lock')};
 let curDetail=null;
 const closeSheet=()=>{$('#sheet').classList.remove('open');document.body.classList.remove('lock');E=null;curDetail=null};
 
@@ -586,7 +587,7 @@ async function applyFont(k,buf,name){try{dropFont(k);const ff=new FontFace(FAM[k
 
 /* ---------- render ---------- */
 const applyFz=()=>document.documentElement.style.setProperty('--z',String(+S.set.fz||1));
-function renderAll(){renderTop();({words:renderWords,quiz:renderQuiz,expr:renderExpr,set:renderSet})[ui.tab]()}
+function renderAll(){renderTop();({words:renderWords,quiz:renderQuiz,expr:renderExpr,set:renderSet})[ui.tab]();noAuto($('main'))}
 function setTab(t){ui.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===t));
  ['words','quiz','expr','set'].forEach(k=>$('#v-'+k).hidden=k!==t);$('#fab').style.display=t==='words'||t==='expr'?'':'none';renderAll();window.scrollTo(0,0)}
 
