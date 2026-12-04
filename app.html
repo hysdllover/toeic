@@ -161,13 +161,13 @@ select.in{padding-right:30px;background:var(--card) url("data:image/svg+xml,%3Cs
 <input type="file" id="fJson" accept=".json,application/json" hidden>
 <script>
 {
-const APPV='11.27-02:55 · Plex Sans';
+const APPV='12.04 · 표현 바로 추가';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const SPK='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ACC=[['en-US','미국'],['en-GB','영국'],['en-AU','호주'],['en-CA','캐나다'],['mix','섞기']];
-const DEF=()=>({words:[],del:{},mt:0,lt:{tags:{},pos:{}},ld:{tags:{},pos:{}},smt:0,fonts:{en:null,ko:null},fontGist:'',tags:['LC','Part 5','Part 6','Part 7','토스'],pos:['n.','v.','adj.','adv.','prep.','conj.','phr.'],
+const DEF=()=>({words:[],phr:[],del:{},mt:0,lt:{tags:{},pos:{}},ld:{tags:{},pos:{}},smt:0,fonts:{en:null,ko:null},fontGist:'',tags:['LC','Part 5','Part 6','Part 7','토스'],pos:['n.','v.','adj.','adv.','prep.','conj.','phr.'],
  set:{accent:'en-US',voice:'',rate:0.9,lastBackup:null,
   qs:{range:'?',mode:'wm',n:'20',order:'rand',tags:[],auto:'off'},
   ex:{range:'all',tag:'',test:'off',inc:['syn','col','para','ex']},fz:1,vmap:{},gap:600,smode:'web',scName:'토익발음',scOk:false}});
@@ -184,9 +184,9 @@ let sT,snap=new Map(),snapT=null,snapS=null,snapL=null;
 const SETK=['accent','rate','gap','qs','ex','fz','smode','scName','scNames'];
 const pickSet=o=>Object.fromEntries(SETK.filter(k=>o&&o[k]!==undefined).map(k=>[k,o[k]]));
 const whash=w=>{const {u,...r}=w;return JSON.stringify(r)};
-function resetSnap(){snap=new Map(S.words.map(w=>[w.id,whash(w)]));snapT=JSON.stringify([S.tags,S.pos]);snapL={tags:[...S.tags],pos:[...S.pos]};snapS=JSON.stringify(pickSet(S.set))}
+function resetSnap(){snap=new Map([...S.words,...S.phr].map(w=>[w.id,whash(w)]));snapT=JSON.stringify([S.tags,S.pos]);snapL={tags:[...S.tags],pos:[...S.pos]};snapS=JSON.stringify(pickSet(S.set))}
 function stamp(){const now=Date.now(),seen=new Set();
- for(const w of S.words){const h=whash(w);if(snap.get(w.id)!==h){if(snap.has(w.id)||!w.u)w.u=now;snap.set(w.id,h)}seen.add(w.id)}
+ for(const w of [...S.words,...S.phr]){const h=whash(w);if(snap.get(w.id)!==h){if(snap.has(w.id)||!w.u)w.u=now;snap.set(w.id,h)}seen.add(w.id)}
  for(const id of [...snap.keys()])if(!seen.has(id)){S.del[id]=now;snap.delete(id)}
  const th=JSON.stringify([S.tags,S.pos]);if(th!==snapT){if(snapT!==null){S.mt=now;for(const k of ['tags','pos']){const a=new Set(snapL[k]),b=new Set(S[k]);
   for(const n of b)if(!a.has(n))S.lt[k][n]=now;for(const n of a)if(!b.has(n))S.ld[k][n]=now}}snapT=th;snapL={tags:[...S.tags],pos:[...S.pos]}}
@@ -194,6 +194,7 @@ function stamp(){const now=Date.now(),seen=new Set();
 const save=()=>{stamp();clearTimeout(sT);sT=setTimeout(()=>put('state',S),200);schedPush()};
 
 function norm(st){const d=DEF();const s={...d,...st,set:{...d.set,...(st.set||{})}};
+ s.phr=(Array.isArray(st.phr)?st.phr:[]).filter(p=>p&&p.a).map(p=>({id:p.id||uid(),k:p.k==='col'?'col':'para',a:String(p.a),b:p.b||'',memo:p.memo||'',c:p.c||Date.now(),u:p.u||p.c||Date.now()}));
  if(!s.del||typeof s.del!=='object')s.del={};s.mt=+s.mt||0;s.smt=+s.smt||0;s.fonts={en:null,ko:null,...(s.fonts||{})};s.fontGist=s.fontGist||'';for(const k of ['lt','ld']){const o=s[k]&&typeof s[k]==='object'?s[k]:{};s[k]={tags:{...(o.tags||{})},pos:{...(o.pos||{})}}}
  s.set.qs={...d.set.qs,...((st.set||{}).qs||{})};s.set.ex={...d.set.ex,...((st.set||{}).ex||{})};
  s.words=(st.words||[]).filter(w=>w&&w.w).map(w=>({id:w.id||uid(),w:String(w.w),pos:w.pos||'',m:w.m||'',syn:Array.isArray(w.syn)?w.syn:[],col:Array.isArray(w.col)?w.col:[],para:Array.isArray(w.para)?w.para:[],ex:w.ex||'',memo:w.memo||'',tags:Array.isArray(w.tags)?w.tags:[],st:w.st==='-'?'-':'?',ng:+w.ng||0,c:w.c||Date.now(),u:w.u||w.c||Date.now(),sample:!!w.sample}));
@@ -316,18 +317,19 @@ async function pull(){if(!consDone)await consolidate();if(!SY.gist){SY.gist=awai
 async function push(txt){const files={[SY.file]:{content:txt}};
  const r=SY.gist?await gh('PATCH',`/gists/${SY.gist}`,{files}):await gh('POST','/gists',{description:'TOEIC voca 단어장 데이터 (앱 자동 동기화)',public:false,files});
  if(!r.ok)throw ghErr(r);if(!SY.gist){SY.gist=(await r.json()).id;saveSY()}}
-const canon=x=>({app:'toeic-voca',v:2,words:[...x.words].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),del:Object.fromEntries(Object.keys(x.del||{}).sort().map(k=>[k,x.del[k]])),tags:x.tags,pos:x.pos,mt:x.mt||0,lt:x.lt,ld:x.ld,set:pickSet(x.set),smt:x.smt||0,fonts:x.fonts||{en:null,ko:null},fontGist:x.fontGist||''});
+const byIdSort=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
+const canon=x=>({app:'toeic-voca',v:2,words:[...x.words].sort(byIdSort),phr:[...(x.phr||[])].sort(byIdSort),del:Object.fromEntries(Object.keys(x.del||{}).sort().map(k=>[k,x.del[k]])),tags:x.tags,pos:x.pos,mt:x.mt||0,lt:x.lt,ld:x.ld,set:pickSet(x.set),smt:x.smt||0,fonts:x.fonts||{en:null,ko:null},fontGist:x.fontGist||''});
 function merge(R){const del={...R.del};for(const [k,v] of Object.entries(S.del))del[k]=Math.max(del[k]||0,v);
  const m=new Map();for(const w of [...S.words,...R.words]){const x=m.get(w.id);if(!x||(w.u||0)>(x.u||0))m.set(w.id,w)}
  const alive=w=>!(del[w.id]&&del[w.id]>=(w.u||0));let words=[...m.values()].filter(alive);
  const seen=new Set();for(const w of [...words].sort((a,b)=>a.id<b.id?-1:1)){if(!w.sample)continue;const k=w.w.toLowerCase();if(seen.has(k))del[w.id]=Math.max(del[w.id]||0,w.u||0);else seen.add(k)}
- words=words.filter(alive);const useR=(R.mt||0)>(S.mt||0);
+ words=words.filter(alive);const pm=new Map();for(const p of [...S.phr,...(R.phr||[])]){const x=pm.get(p.id);if(!x||(p.u||0)>(x.u||0))pm.set(p.id,p)}const phr=[...pm.values()].filter(alive);const useR=(R.mt||0)>(S.mt||0);
  const fonts={};for(const k of ['en','ko']){const a=S.fonts[k],b=R.fonts&&R.fonts[k];fonts[k]=!a?b||null:!b?a:(b.ts||0)>(a.ts||0)?b:a}
  const useS=(R.smt||0)>(S.smt||0);
  const lt={},ld={},L={};for(const k of ['tags','pos']){lt[k]={...(R.lt||{})[k]};ld[k]={...(R.ld||{})[k]};
   for(const [n,v] of Object.entries(S.lt[k]||{}))lt[k][n]=Math.max(lt[k][n]||0,v);for(const [n,v] of Object.entries(S.ld[k]||{}))ld[k][n]=Math.max(ld[k][n]||0,v);
   L[k]=[...new Set([...(R[k]||[]),...S[k]])].filter(n=>!((ld[k][n]||0)>(lt[k][n]||0)))}
- return {words,del,tags:L.tags,pos:L.pos,lt,ld,mt:Math.max(R.mt||0,S.mt||0),
+ return {words,phr,del,tags:L.tags,pos:L.pos,lt,ld,mt:Math.max(R.mt||0,S.mt||0),
   set:useS?{...S.set,...pickSet(R.set)}:S.set,smt:Math.max(R.smt||0,S.smt||0),fonts,fontGist:R.fontGist||S.fontGist||''}}
 const rnorm=raw=>norm({...raw,set:{...S.set,...pickSet(raw.set||{})}});
 const localFH={en:'',ko:''};
@@ -458,10 +460,24 @@ function renderExpr(){$('#v-expr').innerHTML=`${seg('ui.xm',[['para','패러프�
 function renderX(){const q=ui.xq.trim().toLowerCase();let it=[];
  for(const w of S.words){if(ui.xm==='para')w.para.forEach(p=>it.push({k:p.a,h:`<div class="pp"><div class="pa e">${esc(p.a)}</div>${p.b?`<div class="pb e"><span>→</span><span>${esc(p.b)}</span></div>`:''}</div>`,t:p.b?p.a+'\n'+p.b:p.a,s:p.a+' '+p.b,w}));
   else if(ui.xm==='col')w.col.forEach(c=>it.push({k:c.e,h:`<span class="e">${esc(c.e)}</span>${c.m?`<span class="mm">${esc(c.m)}</span>`:''}`,t:c.e,s:c.e+' '+c.m,w}));
-  else if(w.syn.length)it.push({k:w.w,h:`<div class="syr"><div><span class="e">${esc(w.w)}</span><span class="mm">${w.pos?esc(w.pos)+' ':''}${esc(w.m)}</span></div><div class="sys">${w.syn.map(x=>`<span class="sy">${esc(x)}</span>`).join('')}</div></div>`,t:[w.w,...w.syn].join(', '),s:w.w+' '+w.syn.join(' ')+' '+w.m,w})}
- it=it.filter(x=>!q||(x.s+' '+x.w.w).toLowerCase().includes(q)).sort((a,b)=>a.k.localeCompare(b.k));
- $('#xlist').innerHTML=`<div class="cnt">${it.length}개</div>`+(it.length?it.map(x=>`<div class="xr"><button class="xt" data-a="open" data-id="${x.w.id}">${x.h}${ui.xm==='syn'?'':`<span class="src">${esc(x.w.w)}</span>`}</button>${spk(x.t)}</div>`).join('')
-  :`<div class="empty">아직 정리된 표현이 없어요<br>단어를 추가할 때 함께 적어 주세요</div>`)}
+  else if(ui.xm==='syn'&&w.syn.length)it.push({k:w.w,h:`<div class="syr"><div><span class="e">${esc(w.w)}</span><span class="mm">${w.pos?esc(w.pos)+' ':''}${esc(w.m)}</span></div><div class="sys">${w.syn.map(x=>`<span class="sy">${esc(x)}</span>`).join('')}</div></div>`,t:[w.w,...w.syn].join(', '),s:w.w+' '+w.syn.join(' ')+' '+w.m,w})}
+ for(const p of S.phr){if(p.k!==ui.xm)continue;if(p.k==='para')it.push({k:p.a,h:`<div class="pp"><div class="pa e">${esc(p.a)}</div>${p.b?`<div class="pb e"><span>→</span><span>${esc(p.b)}</span></div>`:''}</div>`,t:p.b?p.a+'\n'+p.b:p.a,s:p.a+' '+p.b+' '+p.memo,p});
+  else it.push({k:p.a,h:`<span class="e">${esc(p.a)}</span>${p.b?`<span class="mm">${esc(p.b)}</span>`:''}`,t:p.a,s:p.a+' '+p.b+' '+p.memo,p})}
+ it=it.filter(x=>!q||(x.s+' '+(x.w?x.w.w:'')).toLowerCase().includes(q)).sort((a,b)=>a.k.localeCompare(b.k));
+ $('#xlist').innerHTML=`<div class="cnt">${it.length}개</div>`+(it.length?it.map(x=>`<div class="xr"><button class="xt" data-a="${x.p?'openp':'open'}" data-id="${x.p?x.p.id:x.w.id}">${x.h}${ui.xm==='syn'?'':`<span class="src">${x.p?(x.p.memo?esc(x.p.memo):'직접 추가'):esc(x.w.w)}</span>`}</button>${spk(x.t)}</div>`).join('')
+  :`<div class="empty">아직 정리된 표현이 없어요<br>${ui.xm==='syn'?'단어를 추가할 때 동의어를 함께 적어 주세요':'오른쪽 아래 + 로 바로 추가할 수 있어요'}</div>`)}
+function openPhr(id){const p=id?S.phr.find(x=>x.id===id):{k:ui.xm==='col'?'col':'para',a:'',b:'',memo:''};if(!p)return;E={pid:id||null,k:p.k};
+ const lab=k=>k==='col'?['표현','뜻','be eligible for','~할 자격이 있다']:['원문','바꿔 쓴 표현','reduce costs','cut expenses'];const L=lab(p.k);
+ openSheet(`<div class="h3">${id?'표현 편집':'표현 추가'}</div><div class="note" style="margin:2px 0 6px">단어 없이 표현만 따로 정리해요</div>
+ <label class="lb">종류</label><div class="seg" id="p-k">${[['para','패러프레이징'],['col','빈출표현']].map(([v,l])=>`<button data-a="pk" data-v="${v}" class="${p.k===v?'on':''}">${l}</button>`).join('')}</div>
+ <label class="lb" for="p-a" id="p-la">${L[0]}</label><input class="in" id="p-a" value="${esc(p.a)}" placeholder="${L[2]}" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:'UserEn','UserKo','IBM Plex Sans','IBM Plex Sans KR',sans-serif">
+ <label class="lb" for="p-b" id="p-lb">${L[1]}</label><input class="in" id="p-b" value="${esc(p.b)}" placeholder="${L[3]}" autocapitalize="off" autocorrect="off" spellcheck="false">
+ <label class="lb" for="p-m">메모<span>선택 · 출처, 관련 단어 등</span></label><input class="in" id="p-m" value="${esc(p.memo)}">
+ <div class="acts">${id?`<button class="btn danger" data-a="pdel" data-id="${id}">삭제</button>`:''}${id?spk(p.b?p.a+'\n'+p.b:p.a):''}<button class="btn" data-a="close">취소</button><button class="btn pri" data-a="psave">저장</button></div>`);
+ if(!id)setTimeout(()=>{try{$('#p-a').focus()}catch(e){}},60)}
+function savePhr(){const a=$('#p-a').value.trim();if(!a){toast('표현을 입력해 주세요');return}const o={k:E.k,a,b:$('#p-b').value.trim(),memo:$('#p-m').value.trim(),u:Date.now()};
+ const ed=!!E.pid;if(ed)Object.assign(S.phr.find(x=>x.id===E.pid),o);else S.phr.push({id:uid(),c:Date.now(),...o});
+ if(ui.xm!=='syn')ui.xm=o.k;save();closeSheet();renderAll();toast(ed?'수정했어요':'저장했어요')}
 
 /* ---------- settings ---------- */
 function exList(){const o=S.set.ex;return S.words.filter(w=>(o.range==='all'||w.st===o.range)&&(!o.tag||w.tags.includes(o.tag))).sort((a,b)=>a.w.localeCompare(b.w))}
@@ -546,10 +562,15 @@ td{border-bottom:.4px solid #d6d4ce;padding:5px 4px;vertical-align:top;overflow-
 .w{font:400 11pt/1.2 'IBM Plex Sans',sans-serif}.pos{font-size:8pt;color:#7b7972;margin-right:3px}
 .blank{border-bottom:.5px dashed #b9b7b0;height:15px}
 .d p{margin:0 0 1px;padding-left:16px;text-indent:-16px}.d b{font-weight:400;color:#4f6b88;display:inline-block;width:16px;text-indent:0}
-.d s{text-decoration:none;color:#7b7972}.d .pb{margin-bottom:3px}.ex{color:#55534e;font-style:italic}
+.d s{text-decoration:none;color:#7b7972}.d .pb{margin-bottom:3px}
+h2{font-weight:400;font-size:11pt;margin:18px 0 0;padding-bottom:4px;border-bottom:.6px solid #1f1f1d;break-after:avoid}.ex{color:#55534e;font-style:italic}
 </style></head><body><div class="page"><header><h1>TOEIC VOCA</h1><div class="meta">${esc(desc)}<br>${list.length}단어 · ${ymd('.')}</div></header>
 <table><colgroup><col style="width:8mm"><col style="width:36mm"><col style="width:${test?46:42}mm"><col></colgroup>
-<thead><tr><th></th><th>단어</th><th>뜻</th><th>동의어 · 빈출표현 · 패러프레이징</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>`}
+<thead><tr><th></th><th>단어</th><th>뜻</th><th>동의어 · 빈출표현 · 패러프레이징</th></tr></thead><tbody>${rows}</tbody></table>${phrHTML(o)}</div></body></html>`}
+function phrHTML(o){if(o.range!=='all'||o.tag)return'';const inc=new Set(o.inc),test=o.test==='on';
+ const sec=(k,t)=>{const l=S.phr.filter(p=>p.k===k).sort((a,b)=>a.a.localeCompare(b.a));if(!inc.has(k)||!l.length)return'';
+  return `<h2>${t}</h2><table class="ph"><colgroup><col style="width:8mm"><col></colgroup><tbody>${l.map((p,i)=>`<tr><td class="no">${i+1}</td><td class="d">${k==='para'?`<p><b>≒</b>${esc(p.a)}</p>${p.b?`<p class="pb"><b>→</b>${test?'<span class="blank" style="display:inline-block;width:60%"></span>':esc(p.b)}</p>`:''}`:`<p><b>+</b>${esc(p.a)}${p.b?` <s>${test?'':esc(p.b)}</s>`:''}</p>`}</td></tr>`).join('')}</tbody></table>`};
+ return sec('para','패러프레이징 모음')+sec('col','빈출표현 모음')}
 async function saveFile(name,data){
  if(DL){try{await DL.save({filename:name,data});return true}catch(e){const c=e&&e.code;if(c==='declined'){toast('저장을 취소했어요');return false}if(c==='rate_limited'){toast('잠시 후 다시 눌러 주세요');return false}}}
  if(!window.claude){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.html')?'text/html':'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();return true}catch(e){}}
@@ -584,7 +605,11 @@ document.addEventListener('click',async ev=>{
  case 'open':openDetail(id);break;
  case 'say':say(b.dataset.t,b);break;
  case 'sayall':{const w=byId(id);if(w)say([w.w,...w.syn,...w.col.map(c=>c.e),...w.para.flatMap(p=>[p.a,p.b]),w.ex].filter(Boolean).join('\n'),b);break}
- case 'add':openEdit(null);break;
+ case 'add':if(ui.tab==='expr'&&ui.xm!=='syn')openPhr(null);else openEdit(null);break;
+ case 'openp':openPhr(id);break;
+ case 'psave':savePhr();break;
+ case 'pk':{E.k=v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));const c=v==='col';$('#p-la').textContent=c?'표현':'원문';$('#p-lb').textContent=c?'뜻':'바꿔 쓴 표현';$('#p-a').placeholder=c?'be eligible for':'reduce costs';$('#p-b').placeholder=c?'~할 자격이 있다':'cut expenses';break}
+ case 'pdel':if(await ask('이 표현을 삭제할까요?',[['','취소'],['y','삭제','danger']])==='y'){S.phr=S.phr.filter(x=>x.id!==id);save();closeSheet();renderAll();toast('삭제했어요')}break;
  case 'edit':openEdit(id);break;
  case 'close':closeSheet();break;
  case 'dst':{const w=byId(id);w.st=v;save();b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));renderTop();if(ui.tab==='words')renderList();break}
@@ -619,7 +644,7 @@ document.addEventListener('click',async ev=>{
  case 'fontreset':dropFont(v);fontName[v]='';localFH[v]='';await put('font-'+v,null);S.fonts[v]={name:'',hash:'',ts:Date.now()};save();renderSet();toast('기본 폰트로 돌아왔어요');break;
  case 'exinc':{const o=S.set.ex;o.inc=o.inc.includes(v)?o.inc.filter(x=>x!==v):[...o.inc,v];save();renderSet();break}
  case 'exhtml':{const l=exList();if(!l.length)break;if(await saveFile(`toeic-voca-${ymd()}.html`,buildHTML(l,S.set.ex)))toast('단어장을 저장했어요');break}
- case 'backup':{const ok=await saveFile(`toeic-voca-backup-${ymd()}.json`,JSON.stringify({app:'toeic-voca',v:1,at:new Date().toISOString(),words:S.words,tags:S.tags,pos:S.pos,set:S.set}));
+ case 'backup':{const ok=await saveFile(`toeic-voca-backup-${ymd()}.json`,JSON.stringify({app:'toeic-voca',v:1,at:new Date().toISOString(),words:S.words,phr:S.phr,tags:S.tags,pos:S.pos,set:S.set}));
   if(ok){S.set.lastBackup=Date.now();save();renderSet();toast('백업했어요')}break}
  case 'restore':$('#fJson').click();break;
  case 'fzreset':S.set.fz=1;applyFz();save();renderSet();break;
@@ -651,6 +676,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;
   const inc=norm(d);const how=await ask(`백업 단어 ${inc.words.length}개\n지금 단어와 합칠까요, 덮어쓸까요?`,[['','취소'],['r','덮어쓰기','danger'],['m','합치기','pri']]);
   if(how==='r'){S=inc}
   else if(how==='m'){const m=new Map(S.words.map(w=>[w.id,w]));inc.words.forEach(w=>{const x=m.get(w.id);if(!x)S.words.push(w);else if(w.u>x.u)Object.assign(x,w)});
+   const pm=new Map(S.phr.map(p=>[p.id,p]));inc.phr.forEach(p=>{const x=pm.get(p.id);if(!x)S.phr.push(p);else if(p.u>x.u)Object.assign(x,p)});
    inc.tags.forEach(t=>S.tags.includes(t)||S.tags.push(t));inc.pos.forEach(p=>S.pos.includes(p)||S.pos.push(p))}
   else return;Q=null;save();renderAll();toast('불러왔어요')}});
 document.addEventListener('keydown',ev=>{if(ui.tab!=='quiz'||!Q||Q.i>=Q.l.length||$('#sheet').classList.contains('open')||$('#dlg').classList.contains('open'))return;
